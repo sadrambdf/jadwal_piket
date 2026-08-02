@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator Jadwal Piket Otomatis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+        <div class="bg-blue-600 text-white p-6">
+            <h1 class="text-2xl font-bold"><i class="fas fa-calendar-alt mr-2"></i> Sistem Penjadwalan Piket Otomatis</h1>
+            <p class="text-blue-100 mt-2">Buat jadwal piket gabungan 6 kelas (Senin-Jumat, 2 orang/kelas, 1 L & 1 P)</p>
+        </div>
+
+        <div class="flex border-b">
+            <button onclick="switchTab('input-data')" id="tab-input-data" class="flex-1 py-4 text-center font-semibold text-blue-600 border-b-2 border-blue-600 focus:outline-none transition-colors">
+                <i class="fas fa-users mr-1"></i> 1. Input Data Siswa
+            </button>
+            <button onclick="switchTab('generate-jadwal')" id="tab-generate-jadwal" class="flex-1 py-4 text-center font-semibold text-gray-500 hover:text-blue-500 focus:outline-none transition-colors">
+                <i class="fas fa-cogs mr-1"></i> 2. Atur & Generate
+            </button>
+            <button onclick="switchTab('hasil-jadwal')" id="tab-hasil-jadwal" class="flex-1 py-4 text-center font-semibold text-gray-500 hover:text-blue-500 focus:outline-none transition-colors">
+                <i class="fas fa-table mr-1"></i> 3. Hasil Jadwal
+            </button>
+        </div>
+
+        <div class="p-6">
+            <div id="input-data" class="tab-content active">
+                <div class="mb-6 bg-blue-50 p-4 rounded-lg border border-blue-100">
+                    <h3 class="font-bold text-blue-800 mb-2"><i class="fas fa-info-circle mr-1"></i> Cara Input Data</h3>
+                    <p class="text-sm text-blue-700">Anda dapat memasukkan data secara manual atau men-generate data *dummy* untuk mencoba sistem ini.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">Tambah Data Manual</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Kelas</label>
+                                <select id="input-kelas" class="w-full p-2 border rounded-md focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="X-BDF 1">X-BDF 1</option>
+                                    <option value="X-BDF 2">X-BDF 2</option>
+                                    <option value="XI-PF 1">XI-PF 1</option>
+                                    <option value="XI-PF 2">XI-PF 2</option>
+                                    <option value="XII-PF 1">XII-PF 1</option>
+                                    <option value="XII-PF 2">XII-PF 2</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nama Siswa</label>
+                                <input type="text" id="input-nama" class="w-full p-2 border rounded-md focus:ring-blue-500 focus:border-blue-500" placeholder="Masukkan nama siswa...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Kelamin</label>
+                                <select id="input-jk" class="w-full p-2 border rounded-md focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="L">Laki-laki (L)</option>
+                                    <option value="P">Perempuan (P)</option>
+                                </select>
+                            </div>
+                            <button onclick="tambahSiswa()" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition-colors">
+                                <i class="fas fa-plus mr-1"></i> Tambah Siswa
+                            </button>
+                        </div>
+                        
+                        <div class="mt-6 border-t pt-6">
+                            <h3 class="text-lg font-semibold mb-3">Opsi Cepat</h3>
+                            <button onclick="generateDummyData()" class="w-full bg-gray-200 text-gray-800 py-2 rounded-md hover:bg-gray-300 transition-colors mb-2">
+                                <i class="fas fa-magic mr-1"></i> Generate Data Dummy (Uji Coba)
+                            </button>
+                            
+                            <div class="my-4 border-t pt-4 border-b pb-4">
+                                <h4 class="text-sm font-semibold text-green-700 mb-2"><i class="fas fa-file-excel mr-1"></i> Punya data di Excel? Import di sini</h4>
+                                <p class="text-xs text-gray-600 mb-3">Buat 3 kolom di baris pertama Excel Anda: <strong>Nama</strong>, <strong>Kelas</strong>, dan <strong>JK</strong> (L/P).</p>
+                                <input type="file" id="file-excel" accept=".xlsx, .xls" onchange="importExcel(event)" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-green-100 file:text-green-800 hover:file:bg-green-200 cursor-pointer">
+                            </div>
+
+                            <button onclick="resetData()" class="w-full bg-red-100 text-red-700 py-2 rounded-md hover:bg-red-200 transition-colors mt-2">
+                                <i class="fas fa-trash mr-1"></i> Hapus Semua Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3">Data Siswa Tersimpan (<span id="total-siswa">0</span>)</h3>
+                        <div class="grid grid-cols-2 gap-4 mb-4" id="rekap-kelas">
+                            <!-- Rekap per kelas akan dirender di sini -->
+                        </div>
+                        <div class="overflow-y-auto max-h-96 border rounded-md">
+                            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                <thead class="bg-gray-50 sticky top-0">
+                                    <tr>
+                                        <th class="px-4 py-2 text-left font-medium text-gray-500">Kelas</th>
+                                        <th class="px-4 py-2 text-left font-medium text-gray-500">Nama</th>
+                                        <th class="px-4 py-2 text-left font-medium text-gray-500">L/P</th>
+                                        <th class="px-4 py-2 text-center font-medium text-gray-500">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-siswa" class="bg-white divide-y divide-gray-200">
+                                    <tr><td colspan="4" class="px-4 py-8 text-center text-gray-500">Belum ada data siswa.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-4 flex justify-end">
+                            <button onclick="switchTab('generate-jadwal')" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                                Lanjut ke Penjadwalan <i class="fas fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="generate-jadwal" class="tab-content">
+                <div class="max-w-2xl mx-auto">
+                    <h2 class="text-xl font-bold mb-6 text-center">Pengaturan Generate Jadwal</h2>
+                    
+                    <div class="space-y-6 bg-white p-6 border rounded-lg shadow-sm">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal Mulai Piket</label>
+                            <input type="date" id="tanggal-mulai" value="2026-08-01" class="w-full p-3 border rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            <p class="text-xs text-gray-500 mt-1">Jadwal akan digenerate mulai tanggal ini, mengabaikan Sabtu & Minggu.</p>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Lama Penjadwalan (Jumlah Hari Piket Aktif)</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="number" id="jumlah-hari" value="20" min="5" max="200" class="w-full p-3 border rounded-md focus:ring-blue-500 focus:border-blue-500">
+                                <span class="text-gray-600 font-medium">Hari</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">Misal: 20 hari berarti kurang lebih jadwal untuk 1 bulan (4 minggu x 5 hari kerja).</p>
+                        </div>
+
+                        <div class="bg-yellow-50 p-4 border border-yellow-200 rounded-md">
+                            <h4 class="font-bold text-yellow-800 text-sm mb-2"><i class="fas fa-exclamation-triangle mr-1"></i> Ketentuan yang akan diterapkan:</h4>
+                            <ul class="list-disc list-inside text-sm text-yellow-800 space-y-1">
+                                <li>Hanya hari Senin - Jumat.</li>
+                                <li>Total 12 orang per hari.</li>
+                                <li>Setiap hari diambil 2 orang dari tiap kelas (X-BDF 1, X-BDF 2, dst).</li>
+                                <li>Syarat mutlak: 1 Laki-laki dan 1 Perempuan dari tiap kelas per hari.</li>
+                                <li>Siklus berputar terus (Round-Robin) sampai batas hari yang ditentukan di atas.</li>
+                            </ul>
+                        </div>
+
+                        <button onclick="prosesJadwal()" id="btn-generate" class="w-full bg-green-600 text-white py-3 rounded-md font-bold text-lg hover:bg-green-700 transition-colors shadow-md flex justify-center items-center">
+                            <i class="fas fa-cogs mr-2"></i> Buat Jadwal Sekarang
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="hasil-jadwal" class="tab-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold">Hasil Jadwal Piket</h2>
+                    <div class="space-x-2">
+                        <button onclick="printJadwal()" class="bg-gray-800 text-white px-4 py-2 rounded-md hover:bg-gray-900 transition-colors">
+                            <i class="fas fa-print mr-1"></i> Print / PDF
+                        </button>
+                        <button onclick="switchTab('generate-jadwal')" class="bg-gray-200 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-300 transition-colors">
+                            <i class="fas fa-cog mr-1"></i> Ubah Pengaturan
+                        </button>
+                    </div>
+                </div>
+
+                <div id="container-jadwal" class="space-y-8">
+                    <div class="text-center py-12 text-gray-500">
+                        <i class="fas fa-calendar-times text-4xl mb-3"></i>
+                        <p>Jadwal belum digenerate. Silakan ke tab "Atur & Generate" terlebih dahulu.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State aplikasi
+        const kelasList = ['X-BDF 1', 'X-BDF 2', 'XI-PF 1', 'XI-PF 2', 'XII-PF 1', 'XII-PF 2'];
+        let dataSiswa = [];
+        let hasilJadwal = [];
+
+        // Inisialisasi awal
+        window.onload = () => {
+            updateTabelSiswa();
+            // Optional: load dari localstorage jika ada
+            const savedData = localStorage.getItem('dataSiswaPiket');
+            if(savedData) {
+                dataSiswa = JSON.parse(savedData);
+                updateTabelSiswa();
+            }
+        };
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+
+            // Update styling tab buttons
+            const tabs = ['input-data', 'generate-jadwal', 'hasil-jadwal'];
+            tabs.forEach(id => {
+                const btn = document.getElementById(`tab-${id}`);
+                if (id === tabId) {
+                    btn.className = "flex-1 py-4 text-center font-semibold text-blue-600 border-b-2 border-blue-600 focus:outline-none transition-colors";
+                } else {
+                    btn.className = "flex-1 py-4 text-center font-semibold text-gray-500 hover:text-blue-500 focus:outline-none transition-colors border-b border-transparent";
+                }
+            });
+        }
+
+        function tambahSiswa() {
+            const nama = document.getElementById('input-nama').value.trim();
+            const kelas = document.getElementById('input-kelas').value;
+            const jk = document.getElementById('input-jk').value;
+
+            if (!nama) {
+                alert('Nama siswa tidak boleh kosong!');
+                return;
+            }
+
+            // Tambahkan dengan ID unik sederhana
+            dataSiswa.push({ id: Date.now().toString(), nama, kelas, jk });
+            
+            // Simpan ke localstorage
+            localStorage.setItem('dataSiswaPiket', JSON.stringify(dataSiswa));
+            
+            document.getElementById('input-nama').value = ''; // reset input
+            updateTabelSiswa();
+        }
+
+        function hapusSiswa(id) {
+            dataSiswa = dataSiswa.filter(s => s.id !== id);
+            localStorage.setItem('dataSiswaPiket', JSON.stringify(dataSiswa));
+            updateTabelSiswa();
+        }
+
+        function importExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    
+                    // Ambil sheet pertama dari file Excel
+                    const firstSheet = workbook.SheetNames[0];
+                    const excelRows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet]);
+                    
+                    let count = 0;
+                    excelRows.forEach(row => {
+                        // Mencari kolom tanpa memperdulikan huruf besar/kecil (case insensitive)
+                        const nama = row['Nama'] || row['nama'] || row['NAMA'] || row['Nama Siswa'];
+                        const kelas = row['Kelas'] || row['kelas'] || row['KELAS'];
+                        let jk = row['JK'] || row['jk'] || row['J/K'] || row['Jenis Kelamin'] || row['L/P'];
+
+                        if (nama && kelas && jk) {
+                            // Pastikan JK diformat jadi 'L' atau 'P'
+                            let jkFormat = jk.toString().trim().toUpperCase().charAt(0);
+                            
+                            // Perbaikan penulisan kelas agar seragam (misal x-bdf 1 jadi X-BDF 1)
+                            let kelasFormat = kelas.toString().trim().toUpperCase();
+
+                            dataSiswa.push({ 
+                                id: Date.now().toString() + Math.random().toString(36).substring(7), 
+                                nama: nama.toString().trim(), 
+                                kelas: kelasFormat, 
+                                jk: (jkFormat === 'P' || jkFormat === 'W' ? 'P' : 'L') // W untuk Wanita
+                            });
+                            count++;
+                        }
+                    });
+
+                    // Simpan hasil import ke memori browser
+                    localStorage.setItem('dataSiswaPiket', JSON.stringify(dataSiswa));
+                    updateTabelSiswa();
+                    alert(`Berhasil mengimpor ${count} data siswa dari file Excel!`);
+                    
+                    // Reset kolom input file
+                    event.target.value = '';
+                } catch (error) {
+                    alert('Terjadi kesalahan saat membaca file. Pastikan format file adalah Excel (.xlsx)');
+                    console.error(error);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function resetData() {
+            if(confirm('Yakin ingin menghapus semua data siswa?')) {
+                dataSiswa = [];
+                localStorage.removeItem('dataSiswaPiket');
+                updateTabelSiswa();
+            }
+        }
+
+        function updateTabelSiswa() {
+            const tbody = document.getElementById('tabel-siswa');
+            const totalEl = document.getElementById('total-siswa');
+            const rekapEl = document.getElementById('rekap-kelas');
+            
+            totalEl.innerText = dataSiswa.length;
+
+            // Hitung rekap per kelas
+            const rekap = {};
+            kelasList.forEach(k => rekap[k] = { L: 0, P: 0 });
+            dataSiswa.forEach(s => {
+                if(rekap[s.kelas]) {
+                    rekap[s.kelas][s.jk]++;
+                }
+            });
+
+            // Render rekap
+            rekapEl.innerHTML = '';
+            kelasList.forEach(k => {
+                const r = rekap[k];
+                let bgClass = (r.L > 0 && r.P > 0) ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200';
+                let textClass = (r.L > 0 && r.P > 0) ? 'text-green-800' : 'text-red-800';
+                
+                rekapEl.innerHTML += `
+                    <div class="${bgClass} border rounded p-2 text-xs">
+                        <div class="font-bold ${textClass} mb-1">${k}</div>
+                        <div class="flex justify-between">
+                            <span>L: ${r.L}</span>
+                            <span>P: ${r.P}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Render tabel
+            if (dataSiswa.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-gray-500">Belum ada data siswa.</td></tr>';
+                return;
+            }
+
+            // Urutkan berdasarkan kelas, lalu nama
+            const sortedData = [...dataSiswa].sort((a, b) => {
+                if(a.kelas < b.kelas) return -1;
+                if(a.kelas > b.kelas) return 1;
+                return a.nama.localeCompare(b.nama);
+            });
+
+            tbody.innerHTML = sortedData.map(s => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-2 whitespace-nowrap">${s.kelas}</td>
+                    <td class="px-4 py-2 font-medium">${s.nama}</td>
+                    <td class="px-4 py-2 text-center">
+                        <span class="px-2 py-1 text-xs rounded-full ${s.jk === 'L' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}">
+                            ${s.jk}
+                        </span>
+                    </td>
+                    <td class="px-4 py-2 text-center">
+                        <button onclick="hapusSiswa('${s.id}')" class="text-red-500 hover:text-red-700">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function generateDummyData() {
+            if(dataSiswa.length > 0 && !confirm('Data yang ada akan ditimpa. Lanjutkan?')) return;
+            
+            dataSiswa = [];
+            const namaL = ['Andi', 'Budi', 'Cakra', 'Dedi', 'Eko', 'Fajar', 'Gilang', 'Hadi', 'Iwan', 'Joko', 'Kevin', 'Lukas', 'Maman', 'Niko', 'Oki'];
+            const namaP = ['Ayu', 'Bela', 'Citra', 'Dina', 'Eka', 'Fitri', 'Gita', 'Hani', 'Irma', 'Jihan', 'Kiki', 'Lina', 'Maya', 'Nia', 'Olin'];
+
+            kelasList.forEach(kelas => {
+                // Buat 4 Laki dan 4 Perempuan per kelas (total 8 org/kelas x 6 kelas = 48 siswa)
+                for(let i = 0; i < 4; i++) {
+                    dataSiswa.push({ 
+                        id: `L-${kelas}-${i}`, 
+                        nama: `${namaL[Math.floor(Math.random() * namaL.length)]} ${kelas.split('-')[1]}`, 
+                        kelas: kelas, 
+                        jk: 'L' 
+                    });
+                    dataSiswa.push({ 
+                        id: `P-${kelas}-${i}`, 
+                        nama: `${namaP[Math.floor(Math.random() * namaP.length)]} ${kelas.split('-')[1]}`, 
+                        kelas: kelas, 
+                        jk: 'P' 
+                    });
+                }
+            });
+            
+            // Acak urutan array untuk mensimulasikan data aseli yang acak
+            for (let i = dataSiswa.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [dataSiswa[i], dataSiswa[j]] = [dataSiswa[j], dataSiswa[i]];
+            }
+
+            localStorage.setItem('dataSiswaPiket', JSON.stringify(dataSiswa));
+            updateTabelSiswa();
+            alert('Data dummy berhasil digenerate! (Total 48 Siswa, acak urutan)');
+        }
+
+        function prosesJadwal() {
+            // Validasi data
+            let isValid = true;
+            let pesanError = "Tidak bisa membuat jadwal:\n";
+
+            kelasList.forEach(k => {
+                const lCount = dataSiswa.filter(s => s.kelas === k && s.jk === 'L').length;
+                const pCount = dataSiswa.filter(s => s.kelas === k && s.jk === 'P').length;
+                if(lCount === 0 || pCount === 0) {
+                    isValid = false;
+                    pesanError += `- Kelas ${k} kekurangan data (L: ${lCount}, P: ${pCount}). Minimal harus ada 1 Laki-laki dan 1 Perempuan.\n`;
+                }
+            });
+
+            if(!isValid) {
+                alert(pesanError);
+                return;
+            }
+
+            // Persiapan Variabel untuk Algoritma
+            const startDateStr = document.getElementById('tanggal-mulai').value;
+            const jumlahHari = parseInt(document.getElementById('jumlah-hari').value);
+            
+            if(!startDateStr || isNaN(jumlahHari) || jumlahHari <= 0) {
+                alert("Harap isi tanggal mulai dan jumlah hari dengan benar.");
+                return;
+            }
+
+            // Kelompokkan siswa berdasarkan Kelas DAN Jenis Kelamin untuk rotasi independen
+            const queues = {};
+            kelasList.forEach(k => {
+                // Urutkan siswa berdasarkan nama agar berurutan absen (A-Z)
+                const siswaKelasL = dataSiswa.filter(s => s.kelas === k && s.jk === 'L')
+                                             .sort((a,b) => a.nama.localeCompare(b.nama));
+                const siswaKelasP = dataSiswa.filter(s => s.kelas === k && s.jk === 'P')
+                                             .sort((a,b) => a.nama.localeCompare(b.nama));
+                
+                queues[`${k}_L`] = { data: siswaKelasL, index: 0 };
+                queues[`${k}_P`] = { data: siswaKelasP, index: 0 };
+            });
+
+            hasilJadwal = [];
+            let currentDate = new Date(startDateStr);
+            let hariDibuat = 0;
+
+            // Loop sampai memenuhi jumlah hari yang diminta
+            while(hariDibuat < jumlahHari) {
+                // Cek apakah hari ini Senin-Jumat (0 = Minggu, 6 = Sabtu)
+                const dayOfWeek = currentDate.getDay();
+                if(dayOfWeek !== 0 && dayOfWeek !== 6) {
+                    
+                    const jadwalHariIni = {
+                        tanggal: new Date(currentDate), // clone date
+                        petugas: [] // Array untuk 12 orang
+                    };
+
+                    // Ambil 1 Laki dan 1 Perempuan dari SETIAP kelas
+                    kelasList.forEach(k => {
+                        // Ambil Laki-laki
+                        let qL = queues[`${k}_L`];
+                        let petugasL = qL.data[qL.index];
+                        jadwalHariIni.petugas.push(petugasL);
+                        // Majukan index, jika mentok kembali ke 0 (Round Robin)
+                        qL.index = (qL.index + 1) % qL.data.length;
+
+                        // Ambil Perempuan
+                        let qP = queues[`${k}_P`];
+                        let petugasP = qP.data[qP.index];
+                        jadwalHariIni.petugas.push(petugasP);
+                        // Majukan index, jika mentok kembali ke 0
+                        qP.index = (qP.index + 1) % qP.data.length;
+                    });
+
+                    hasilJadwal.push(jadwalHariIni);
+                    hariDibuat++;
+                }
+                
+                // Lanjut ke hari berikutnya
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+
+            renderHasilJadwal();
+            switchTab('hasil-jadwal');
+        }
+
+        function renderHasilJadwal() {
+            const container = document.getElementById('container-jadwal');
+            container.innerHTML = '';
+
+            const hariIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jum\'at', 'Sabtu'];
+            const bulanIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+            hasilJadwal.forEach((jadwal, index) => {
+                const dateObj = jadwal.tanggal;
+                const dateString = `${hariIndo[dateObj.getDay()]}, ${dateObj.getDate()} ${bulanIndo[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
+                
+                // Kelompokkan petugas berdasarkan kelas untuk tampilan
+                let rowsHTML = '';
+                kelasList.forEach(k => {
+                    const l = jadwal.petugas.find(p => p.kelas === k && p.jk === 'L');
+                    const p = jadwal.petugas.find(p => p.kelas === k && p.jk === 'P');
+                    
+                    rowsHTML += `
+                        <tr class="${k.includes('X-') ? 'bg-blue-50/30' : (k.includes('XI-') ? 'bg-green-50/30' : 'bg-orange-50/30')}">
+                            <td class="px-4 py-2 border font-medium text-gray-700">${k}</td>
+                            <td class="px-4 py-2 border">
+                                <div class="flex items-center text-blue-800">
+                                    <i class="fas fa-male w-5 text-center mr-2 text-blue-500"></i> ${l.nama}
+                                </div>
+                            </td>
+                            <td class="px-4 py-2 border">
+                                <div class="flex items-center text-pink-800">
+                                    <i class="fas fa-female w-5 text-center mr-2 text-pink-500"></i> ${p.nama}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                const cardHTML = `
+                    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden mb-6 page-break-inside-avoid">
+                        <div class="bg-gray-100 px-6 py-3 border-b flex justify-between items-center">
+                            <h3 class="font-bold text-lg text-gray-800">
+                                <i class="far fa-calendar-alt mr-2 text-blue-600"></i> 
+                                ${dateString}
+                            </h3>
+                            <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">12 Petugas</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-gray-600 uppercase bg-gray-50 border-b">
+                                    <tr>
+                                        <th scope="col" class="px-4 py-3 border">Kelas</th>
+                                        <th scope="col" class="px-4 py-3 border w-2/5">Petugas Laki-laki</th>
+                                        <th scope="col" class="px-4 py-3 border w-2/5">Petugas Perempuan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rowsHTML}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += cardHTML;
+            });
+        }
+
+        function printJadwal() {
+            if(hasilJadwal.length === 0) {
+                alert('Tidak ada jadwal untuk dicetak.');
+                return;
+            }
+            window.print();
+        }
+    </script>
+
+    <style>
+        @media print {
+            body { background-color: white; padding: 0; }
+            .max-w-6xl { box-shadow: none; max-width: 100%; margin: 0; }
+            /* Sembunyikan elemen non-print */
+            .flex.border-b, button, .bg-blue-600.text-white, .mb-6 { display: none !important; }
+            
+            /* Tampilkan tab hasil saja */
+            #hasil-jadwal { display: block !important; }
+            .tab-content { display: none; }
+            
+            /* Format judul print */
+            #hasil-jadwal::before {
+                content: "JADWAL PIKET HARIAN GABUNGAN";
+                display: block;
+                text-align: center;
+                font-size: 24px;
+                font-weight: bold;
+                margin-bottom: 20px;
+                margin-top: -40px;
+            }
+
+            .page-break-inside-avoid { page-break-inside: avoid; }
+            
+            .border { border: 1px solid #ddd !important; }
+            .shadow-sm { box-shadow: none !important; }
+        }
+    </style>
+</body>
+</html>
